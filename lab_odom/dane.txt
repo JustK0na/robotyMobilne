@@ -1,0 +1,29 @@
+mstruzyk@lab15-1:lab_odom> ros2 topic list
+/bagjoint_states
+/bagodom
+/events/read_split
+/parameter_events
+/rosout
+mstruzyk@lab15-1:lab_odom> ros2 topic info /bagjoint_states
+Unknown topic '/bagjoint_states'
+mstruzyk@lab15-1:lab_odom> ros2 topic info /bagjoint_states
+Type: sensor_msgs/msg/JointState
+Publisher count: 1
+Subscription count: 0
+mstruzyk@lab15-1:lab_odom> ros2 topic hz /bagjoint_states  
+average rate: 9.996
+	min: 0.092s max: 0.108s std dev: 0.00373s window: 12
+average rate: 9.991
+	min: 0.072s max: 0.134s std dev: 0.01047s window: 22
+average rate: 9.966
+	min: 0.072s max: 0.134s std dev: 0.01022s window: 32
+average rate: 9.973
+	min: 0.072s max: 0.134s std dev: 0.00931s window: 42
+^Cmstruzyk@lab15-1:lab_odom> ros2 topic bw /bagjoint_states
+Subscribed to [/bagjoint_states]
+1.29 KB/s from 10 messages
+	Message size mean: 0.12 KB min: 0.12 KB max: 0.12 KB
+1.24 KB/s from 20 messages
+	Message size mean: 0.12 KB min: 0.12 KB max: 0.12 KB
+1.23 KB/s from 30 messages
+	Message size mean: 0.12 KB min: 0.12 KB max: 0.12 KB

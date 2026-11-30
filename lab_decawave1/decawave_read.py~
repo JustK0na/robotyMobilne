@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+import rclpy
+from rclpy.node import Node
+from decawave_msgs.msg import Tag, AnchorArray
+
+
+class DecawaveReader(Node):
+    def __init__(self):
+        super().__init__('decawave_reader')
+        self.create_subscription(Tag, '/pioneer2/tag_pose', self.pose_cb, 10)
+
+
+    def pose_cb(self, msg):
+        self.get_logger().info(
+            f'POSE: ({msg.x:.3f}, {msg.y:.3f}, {msg.z:.3f}) qf={msg.qf} n={msg.n_anchors}'
+        )
+
+def main(args=None):
+    rclpy.init(args=args)
+    node = DecawaveReader()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        rclpy.try_shutdown()
+
+
+if __name__ == '__main__':
+    main()
