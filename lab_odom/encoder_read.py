@@ -5,6 +5,7 @@ from sensor_msgs.msg import JointState
 from nav_msgs.msg import Odometry
 import numpy
 import math
+import matplotlib.pyplot as plt
 
 
 class EncoderSubscriber(Node):
@@ -13,6 +14,7 @@ class EncoderSubscriber(Node):
     def __init__(self):
         self.lastTime = None
         self.nowTime = None
+        self.startTime = None
         self.angle = 0
         self.posX = 0
         self.posY = 0
@@ -20,19 +22,36 @@ class EncoderSubscriber(Node):
 
         self.BotPosX = 0
         self.BotPosY = 0
-
+        self.BotTh = 0.0
+        
         self.firstX = 0
         self.firstY = 0
         self.token = True
 
         self.pos = [0,0,0]
+
+        self.A = None
         
         super().__init__('encoder_subscriber_KM')
-        self.subscription_js = self.create_subscription(JointState,'/pioneer4/joint_states', self.listener_callback,10)
-        self.subscription_odo = self.create_subscription(Odometry,'/pioneer4/odom', self.listener_odom_callback,10)
+        self.subscription_js = self.create_subscription(JointState,'/pioneer5/joint_states', self.listener_callback,10)
+        self.subscription_odo = self.create_subscription(Odometry,'/pioneer5/odom', self.listener_odom_callback,10)
+
+        self.hist_calc_x = []
+        self.hist_calc_y = []
+        self.hist_odom_x = []
+        self.hist_odom_y = []
+        self.hist_time = []
+        self.hist_error_th = []
+        self.hist_error_x = []
+        self.hist_error_y = []
 
 
     def listener_odom_callback(self, msg):
+        q = msg.pose.pose.orientation
+        siny2 = 2 * (q.w * q.z + q.x * q.y)
+        cos2 = 1 - 2 * (q.y * q.y + q.z * q.z)
+        current_yaw = math.atan2(siny2, cos2)
+        
         if self.token:
             self.token = False
             self.firstX = 1000 * float(msg.pose.pose.position.x)
@@ -49,8 +68,11 @@ class EncoderSubscriber(Node):
 
         self.BotPosX = 1000 * float(msg.pose.pose.position.x) - self.firstX
         self.BotPosY = 1000 * float(msg.pose.pose.position.y) - self.firstY
-
+        self.BotTh = current_yaw - self.firstTh
         print(f"{msg.pose.pose.position.y=}, {msg.pose.pose.position.x=}")
+
+        self.hist_odom_x.append(self.BotPosX)
+        self.hist_odom_y.append(self.BotPosY)
         
         
     def listener_callback(self, msg):
@@ -58,9 +80,13 @@ class EncoderSubscriber(Node):
         #        self.get_logger().info(f'{msg.velocity}')
 
         self.lastTime = self.nowTime
-        self.nowTime = msg.header.stamp.sec
-        dt = None
+        self.nowTime = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
+
         
+        dt = None
+        if self.startTime is None:       
+            self.startTime = self.nowTime
+            
         if self.lastTime is not None and self.nowTime is not None:
             dt = self.nowTime - self.lastTime
 
@@ -91,14 +117,24 @@ class EncoderSubscriber(Node):
 
             if self.A is not None:
                 self.pos = self.pos + self.A@przyrost
-            
+
+                
             self.posX += dx
             self.posY += dy
 
 
-        errorX = self.posX - self.BotPosX
-        errorY = self.posY - self.BotPosY
+        errorX = self.pos[0] - self.BotPosX
+        errorY = self.pos[1] - self.BotPosY
+        raw_diff_th = self.pos[2] - self.BotTh
+        errorTh = math.atan2(math.sin(raw_diff_th), math.cos(raw_diff_th))
 
+        self.hist_time.append(self.nowTime - self.startTime)
+        self.hist_calc_x.append(self.pos[0])
+        self.hist_calc_y.append(self.pos[1])
+        self.hist_error_x.append(errorX)
+        self.hist_error_y.append(errorY)
+        self.hist_error_th.append(errorTh)
+        
         print(f"{LIN_V=}, {ANG_V=}")
         print(f"{self.posX=}, {self.posY=}")
         print(f"{self.angle}")
@@ -119,7 +155,61 @@ class EncoderSubscriber(Node):
 def main(args=None):
     rclpy.init(args=args)
     encoder_subscriber = EncoderSubscriber()
-    rclpy.spin(encoder_subscriber)
+    try:
+        rclpy.spin(encoder_subscriber)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        plt.figure(figsize=(8, 8))
+        plt.plot(encoder_subscriber.hist_odom_x, encoder_subscriber.hist_odom_y,
+                 'b--', label='Odometria (/odom)', linewidth=2)
+        plt.plot(encoder_subscriber.hist_calc_x, encoder_subscriber.hist_calc_y,
+                 'r-', label='Enkodery (wyliczone)', linewidth=1.5)
+
+        # Zaznaczenie punktu startowego
+#        plt.scatter([0], [0], color='green', zorder=5, label='Start (0,0)')
+
+        plt.title('Trajektoria robota [mm]')
+        plt.xlabel('X [mm]')
+        plt.ylabel('Y [mm]')
+        plt.axis('equal')  # WAŻNE: równe proporcje osi, żeby kwadrat nie był prostokątem
+        plt.grid(True)
+        plt.legend()
+        plt.savefig('trajektoria.png')
+        plt.close()
+        # --- WYKRES 2: BŁĘDY W CZASIE (DWIE OSIE Y) ---  # <--- DODANE
+        fig, ax1 = plt.subplots(figsize=(10, 5))
+
+        # Lewa oś Y: błędy położenia X i Y [mm]
+        l1 = ax1.plot(encoder_subscriber.hist_time, encoder_subscriber.hist_error_x,
+                      'r-', label='Błąd X [mm]', linewidth=1.5)
+        l2 = ax1.plot(encoder_subscriber.hist_time, encoder_subscriber.hist_error_y,
+                      'b-', label='Błąd Y [mm]', linewidth=1.5)
+        ax1.set_xlabel('Czas [s]')
+        ax1.set_ylabel('Błąd położenia [mm]')
+        ax1.grid(True)
+
+        # Prawa oś Y: błąd orientacji [rad]
+        ax2 = ax1.twinx()
+        l3 = ax2.plot(encoder_subscriber.hist_time, encoder_subscriber.hist_error_th,
+                      'g--', label='Błąd orientacji [rad]', linewidth=1.5)
+        ax2.set_ylabel('Błąd orientacji [rad]', color='g')
+        ax2.tick_params(axis='y', labelcolor='g')
+
+        # Wspólna legenda dla obu osi
+        lines = l1 + l2 + l3
+        labels = [l.get_label() for l in lines]
+        ax1.legend(lines, labels, loc='best')
+
+        plt.title('Błędy estymacji położenia i orientacji w czasie')
+        plt.tight_layout()
+        plt.savefig('blad.png', dpi=150)
+        plt.close()
+
+        encoder_subscriber.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
+    
 
 if __name__ == '__main__':
     main()
