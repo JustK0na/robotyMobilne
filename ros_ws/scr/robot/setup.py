@@ -24,6 +24,7 @@ setup(
     entry_points={
         "console_scripts": [
             "odomEnc = odomEnc.odomEnc:main",
+            "radioPose = radioPose.radioPose:main",
         ],
     },
 )
