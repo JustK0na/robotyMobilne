@@ -3,12 +3,15 @@ from launch_ros.actions import Node
 
 
 def generate_launch_description():
+    use_sim_time = True
+
     return LaunchDescription([
         Node(
             package="robot",
             executable="odomEnc",
             name="odomEnc",
             output="screen",
+            parameters=[{"use_sim_time": use_sim_time}],
         ),
         # Node(
         #     package="robot",
@@ -16,4 +19,11 @@ def generate_launch_description():
         #     name="radioPose",
         #     output="screen",
         # ),
+        Node(
+            package="robot",
+            executable="laserMap",
+            name="laserMap",
+            output="screen",
+            parameters=[{"use_sim_time": use_sim_time}],
+        ),
     ])

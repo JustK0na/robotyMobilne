@@ -25,6 +25,7 @@ setup(
         "console_scripts": [
             "odomEnc = odomEnc.odomEnc:main",
             "radioPose = radioPose.radioPose:main",
+            "laserMap = laserMap.laserMap:main",
         ],
     },
 )

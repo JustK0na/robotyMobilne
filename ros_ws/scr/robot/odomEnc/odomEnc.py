@@ -71,8 +71,8 @@ class OdomEncoders(Node):
             self.A = np.array([[np.cos(firstTh), -np.sin(firstTh), 0],
                                   [np.sin(firstTh), np.cos(firstTh), 0],
                                   [0, 0, 1]])
-            self.X_imp = self.firstX
-            self.X_vel = self.firstX
+            self.X_imp = self.firstX.copy()
+            self.X_vel = self.firstX.copy()
 
             self.path_imp.poses.clear()
             self.path_vel.poses.clear()
@@ -121,7 +121,7 @@ class OdomEncoders(Node):
 
         dX = np.array([dx, dy, dTheta])
 
-        X_imp_new = self.X_imp + self.A@dX
+        X_imp_new = self.X_imp + dX
 
         self.dX_imp = (X_imp_new - self.X_imp)/dt
         self.X_imp = X_imp_new
@@ -141,7 +141,7 @@ class OdomEncoders(Node):
 
         V = np.array([vx, vy, w])
 
-        self.X_vel = self.X_vel + dt *self.A@V
+        self.X_vel = self.X_vel + dt * V
         self.dX_vel = V
 
     def state_pub(self):
@@ -157,36 +157,36 @@ class OdomEncoders(Node):
         msg.header.frame_id = 'odom'
         msg.child_frame_id = 'base_link_imp'
 
-        msg.pose.pose.position.x = float(self.X_imp[0])
-        msg.pose.pose.position.y = float(self.X_imp[1])
+        msg.pose.pose.position.x = float(self.X_imp[0]*1e-3)
+        msg.pose.pose.position.y = float(self.X_imp[1]*1e-3)
         msg.pose.pose.position.z = 0.0
         msg.pose.pose.orientation.x = qx
         msg.pose.pose.orientation.y = qy
         msg.pose.pose.orientation.z = qz
         msg.pose.pose.orientation.w = qw
 
-        msg.twist.twist.linear.x = float(self.dX_imp[0])
-        msg.twist.twist.linear.y = float(self.dX_imp[1])
+        msg.twist.twist.linear.x = float(self.dX_imp[0]*1e-3)
+        msg.twist.twist.linear.y = float(self.dX_imp[1]*1e-3)
         msg.twist.twist.angular.z = float(self.dX_imp[2])
 
-        self.imp_pub.publish(msg)
 
 
         t = TransformStamped()
         t.header.stamp = now
         t.header.frame_id = 'odom'
         t.child_frame_id = 'base_link_imp'
-        t.transform.translation.x = float(self.X_imp[0])
-        t.transform.translation.y = float(self.X_imp[1])
+        t.transform.translation.x = float(self.X_imp[0]*1e-3)
+        t.transform.translation.y = float(self.X_imp[1]*1e-3)
         t.transform.translation.z = 0.0
         t.transform.rotation.x = qx
         t.transform.rotation.y = qy
         t.transform.rotation.z = qz
         t.transform.rotation.w = qw
 
+        self.imp_pub.publish(msg)
         self.tf_broadcaster.sendTransform(t)
 
-        pose = self._make_pose_stamped(now, 'odom', self.X_imp[0], self.X_imp[1], qx, qy, qz, qw)
+        pose = self._make_pose_stamped(now, 'odom', self.X_imp[0]*1e-3, self.X_imp[1]*1e-3, qx, qy, qz, qw)
         self.path_imp.header.stamp = now
         self.path_imp.header.frame_id = 'odom'
         self.path_imp.poses.append(pose)
@@ -203,16 +203,16 @@ class OdomEncoders(Node):
         msg.header.frame_id = 'odom'
         msg.child_frame_id = 'base_link_vel'
 
-        msg.pose.pose.position.x = float(self.X_vel[0])
-        msg.pose.pose.position.y = float(self.X_vel[1])
+        msg.pose.pose.position.x = float(self.X_vel[0]*1e-3)
+        msg.pose.pose.position.y = float(self.X_vel[1]*1e-3)
         msg.pose.pose.position.z = 0.0
         msg.pose.pose.orientation.x = qx
         msg.pose.pose.orientation.y = qy
         msg.pose.pose.orientation.z = qz
         msg.pose.pose.orientation.w = qw
 
-        msg.twist.twist.linear.x = float(self.dX_vel[0])
-        msg.twist.twist.linear.y = float(self.dX_vel[1])
+        msg.twist.twist.linear.x = float(self.dX_vel[0]*1e-3)
+        msg.twist.twist.linear.y = float(self.dX_vel[1]*1e-3)
         msg.twist.twist.angular.z = float(self.dX_vel[2])
 
         self.vel_pub.publish(msg)
@@ -221,8 +221,8 @@ class OdomEncoders(Node):
         t.header.stamp = now
         t.header.frame_id = 'odom'
         t.child_frame_id = 'base_link_vel'
-        t.transform.translation.x = float(self.X_vel[0])
-        t.transform.translation.y = float(self.X_vel[1])
+        t.transform.translation.x = float(self.X_vel[0]*1e-3)
+        t.transform.translation.y = float(self.X_vel[1]*1e-3)
         t.transform.translation.z = 0.0
         t.transform.rotation.x = qx
         t.transform.rotation.y = qy
@@ -231,7 +231,7 @@ class OdomEncoders(Node):
 
         self.tf_broadcaster.sendTransform(t)
 
-        pose = self._make_pose_stamped(now, 'odom', self.X_vel[0], self.X_vel[1], qx, qy, qz, qw)
+        pose = self._make_pose_stamped(now, 'odom', self.X_vel[0]*1e-3, self.X_vel[1]*1e-3, qx, qy, qz, qw)
         self.path_vel.header.stamp = now
         self.path_vel.header.frame_id = 'odom'
         self.path_vel.poses.append(pose)
@@ -242,9 +242,9 @@ class OdomEncoders(Node):
 
     @staticmethod
     def compute_delta(current: int, previous: int, bits: int = 16) -> int:
-        modulo = 1 << bits          # 65536 dla 16 bitów, 4294967296 dla 32 bitów
-        half = modulo >> 1          # 32768 dla 16 bitów
-        
+        modulo = 2 ** bits          # 65536 dla 16 bitów, 4294967296 dla 32 bitów
+        half = modulo // 2          # 32768 dla 16 bitów
+
         diff = (current - previous) % modulo
         if diff >= half:
             diff -= modulo
