@@ -235,8 +235,8 @@ Pomiar 3:
 
 ## Wnioski
 
-Lokalizacja odometryczna kumuluje przyrosty położenia i orientacji, dlatego wraz z ruchem błąd przyrostowy może znacznie się zwiększać. Największa niepewność dotyczy długich ruchów i obrotów, a jego źródłem jest m.in. poślizg kół, niedokładna odległość kół od siebie..
+Lokalizacja odometryczna kumuluje przyrosty położenia i orientacji, dlatego wraz z ruchem błąd przyrostowy może znacznie się zwiększać. Największa niepewność dotyczy długich ruchów i obrotów, a jego źródłem jest m.in. poślizg kół, niedokładna odległość kół od siebie.
 
 Metoda na podstawie kotwic może początkowo wykazywać duży błąd pozycji, ponieważ estymowana pozycja jest wyznaczana z pomiarów odległości i jest silnie zależna od błędów pomiarowych oraz geometrii kotwic. Po ustabilizowaniu pomiarów jej przyrostowy charakter jest znacznie słabszy niż odometrii, a kolejne położenia nie są obliczane przez całkowanie poprzednich błędów.
 
-Zastosowanie filtra Kalmana mogłoby równocześnie korygować dryf odometrii bezwzględnymi pomiarami na podstawie znaczników i poprawić początkowy błąd metody z kotwicami.
+Zastosowanie rozszerzonego filtra Kalmana mogłoby równocześnie korygować dryf odometrii bezwzględnymi pomiarami na podstawie znaczników i poprawić dokładność oraz stabilność wyznaczanej pozycji w czasie.
