@@ -175,8 +175,8 @@ e_Y=Y-Y_{odom}
 $$
 
 $$
-e_\theta=\operatorname{atan2}(\sin(\theta-\theta_{odom}),
-\cos(\theta-\theta_{odom}))
+e_\theta=\mathrm{atan2}\left(\sin(\theta-\theta_{odom}),
+\cos(\theta-\theta_{odom})\right)
 $$
 
 Kąt błędu jest normalizowany do przedziału `[-pi, pi]`. Historia położenia oraz błędy w czasie są zapisywane i prezentowane na wykresach utworzonych po zakończeniu działania węzła.
