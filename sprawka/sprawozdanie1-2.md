@@ -17,43 +17,43 @@ Zawiera on informacje o pozycjach i prędkościach kół:
 
 Położenie robota opisano za pomocą:
 
-\[
+$$
 \mathbf{p}=[X,\ Y,\ \theta]
-\]
+$$
 
 gdzie `X` i `Y` oznaczają położenie w osi poziomej i pionowej układu globalnego w milimetrach, a `theta` oznacza orientację robota w radianach.
 Obie metody korzystają z macierzy obrotu `A` opisującej zależność układu odniesienia robota do globalnego układu odniesiena tworzonej na podstawie pierwszych pomiarów z `.position` i `.orientation`
 
-\[
-A = \begin{bmatrix} cos(\theta_0) & -sin(\theta_0) & 0 \\\ sin(\theta_0) & cos(\theta_0) & 0 \\\ 0 & 0 & 1 \end{bmatrix}
-\]
+$$
+A = \begin{bmatrix} \cos(\theta_0) & -\sin(\theta_0) & 0 \\ \sin(\theta_0) & \cos(\theta_0) & 0 \\ 0 & 0 & 1 \end{bmatrix}
+$$
 Błędy pozycji i orientacji obliczane są na podstawie wiadomości z tematu `/pioneer5/odom`, które traktowane są jako źródło prawdy. Wszystkie błędy są więc różnicą między własną implementacją odometrii, a metodą wbudowaną w robota Pioneer. 
 
 #### Lokalizacja na podstawie prędkości kół
 
 W tej metodzie prędkość liniowa i prędkość kątowa obliczane są na podstawie wzorów: 
 
-\[
+$$
 v=\frac{v_L+v_R}{2}
-\]
+$$
 
-\[
+$$
 \omega=\frac{v_R-v_L}{D}
-\]
+$$
 
 gdzie `D = 325 mm` Kolejne przyrosty położenia wyznaczane są z różnicy czasu `dt` pomiędzy wiadomościami:
 
-\[
+$$
 \Delta\theta=\omega\,dt
-\]
+$$
 
-\[
+$$
 \Delta X=v\cos(\theta+\Delta\theta)\,dt
-\]
+$$
 
-\[
+$$
 \Delta Y=v\sin(\theta+\Delta\theta)\,dt
-\]
+$$
 
 Aktualne położenie otrzymuje się przez całkowanie kolejnych przyrostów.
 
@@ -81,31 +81,31 @@ Ponieważ liczniki enkoderów mają ograniczony zakres, wprowadzono funkcję `co
 
 Średnie przesunięcie liniowe i obrót wyznaczono ze wzorów:
 
-\[
+$$
 ds=\frac{dDL+dDR}{2\cdot128}
-\]
+$$
 
-\[
+$$
 d\theta=\frac{dDR-dDL}{128D}
-\]
+$$
 
 W obu przypadkach współczynnik `128` wynika z przeliczenia przyrostu enkoderów na przesunięcie w milimetrach implementowanej przez ten program.
 
 Aby uwzględnić zmianę orientacji w trakcie kroku, przesunięcia w układzie globalnym obliczono jako:
 
-\[
+$$
 \Delta X=ds\cos\left(\theta+\frac{d\theta}{2}\right)
-\]
+$$
 
-\[
+$$
 \Delta Y=ds\sin\left(\theta+\frac{d\theta}{2}\right)
-\]
+$$
 
 Następnie nowa orientacja została obliczona jako:
 
-\[
+$$
 \theta_k=\theta_{k-1}+d\theta
-\]
+$$
 
 W tej metodzie położenie jest sumą przyrostów wyliczonych z liczby impulsów enkoderów. Dzięki temu nie jest wymagane całkowanie prędkości w czasie.
 
@@ -115,32 +115,32 @@ Temat `/pioneer5/odom` nie jest używany jako źródło żadnej z własnych esty
 
 Dane z `/odom` zawierają pozycję w metrach oraz orientację w postaci kwaternionu. Po przeliczeniu pozycji na milimetry i zamianie kwaternionu na kąt Yaw obie trajektorie są sprowadzane do tego samego punktu początkowego:
 
-\[
+$$
 X_{odom,rel}=X_{odom}-X_{odom,start}
-\]
+$$
 
-\[
+$$
 Y_{odom,rel}=Y_{odom}-Y_{odom,start}
-\]
+$$
 
-\[
+$$
 \theta_{odom,rel}=\theta_{odom}-\theta_{odom,start}
-\]
+$$
 
 Błędy estymacji obliczane są jako różnica własnego wyniku i odometrii wbudowanej:
 
-\[
+$$
 e_X=X-X_{odom}
-\]
+$$
 
-\[
+$$
 e_Y=Y-Y_{odom}
-\]
+$$
 
-\[
+$$
 e_\theta=\operatorname{atan2}(\sin(\theta-\theta_{odom}),
 \cos(\theta-\theta_{odom}))
-\]
+$$
 
 Kąt błędu jest normalizowany do przedziału `[-pi, pi]`. Historia położenia oraz błędy w czasie są zapisywane i prezentowane na wykresach utworzonych po zakończeniu działania węzła.
 
