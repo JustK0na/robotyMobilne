@@ -1,5 +1,6 @@
 from nav_msgs.msg import OccupancyGrid
 from geometry_msgs.msg import PoseStamped, Pose
+from nav_msgs.msg import Odometry
 import numpy as np
 import rclpy
 from rclpy.node import Node
@@ -9,14 +10,16 @@ import math
 from tf2_ros import Buffer, TransformException, TransformListener
 from rclpy.time import Time
 from rclpy.duration import Duration
+import copy
+
 
 class LaserMap(Node):
     def __init__(self):
         super().__init__('laserMap')
 
-        self.robot_name = "pioneer5"
-        self.frame_id = "base_link_imp"
-        self.map_frame = "odom"
+        self.robot_name = "pioneer4"
+        self.frame_id = "pioneer4/base_link"
+        self.map_frame = self.robot_name + "/odom"
 
         map_qos = QoSProfile(
             depth=1,
@@ -24,8 +27,9 @@ class LaserMap(Node):
             reliability=ReliabilityPolicy.RELIABLE,
         )
 
-        self.map_pub = self.create_publisher(OccupancyGrid, '/map', map_qos)
+        self.map_pub = self.create_publisher(OccupancyGrid, '/mapKM', map_qos)
         self.timer = self.create_timer(1.0, self.map_pub_cb)
+        self.timer_przetworz = self.create_timer(0.1, self.przetworz)
 
         self.scan_sub = self.create_subscription(LaserScan, self.robot_name+"/scan", self.scan_sub_cb, 10)
 
@@ -47,6 +51,30 @@ class LaserMap(Node):
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
 
+        self.in_comming_msg = None
+        self.in_comming_tf = None
+        self.A = None
+        self.T = None
+
+
+        self.odom_sub = self.create_subscription(Odometry,self.robot_name+'/odom', self.odom_callback,1)
+
+    def odom_callback(self, msg):
+        firstX = 1000 * float(msg.pose.pose.position.x)+158
+        firstY = 1000 * float(msg.pose.pose.position.y)
+        q = msg.pose.pose.orientation
+        siny2 = 2 * (q.w * q.z + q.x * q.y)
+        cos2 = 1 - 2 * (q.y * q.y + q.z * q.z)
+        firstTh = np.arctan2(siny2, cos2)
+
+        self.A = np.array([[np.cos(firstTh), -np.sin(firstTh), 0],
+                                [np.sin(firstTh), np.cos(firstTh), 0],
+                                [0, 0, 1]])
+        self.get_logger().warning(
+                f"USTAWIAM T",
+            )
+        self.T = np.array([[firstX], [firstY], [firstTh]])
+
     @staticmethod
     def _quat_to_yaw(q) -> float:
         siny_cosp = 2.0 * (q.w * q.z + q.x * q.y)
@@ -63,26 +91,66 @@ class LaserMap(Node):
 
 
     def scan_sub_cb(self, msg: LaserScan):
-        scan_time = Time.from_msg(msg.header.stamp)
-        try:
-            tf = self.tf_buffer.lookup_transform(
-                self.map_frame,
-                self.frame_id,
-                scan_time,  # lub scan_time, jeśli masz idealnie zsynchronizowane zegary i bufor
-                timeout=Duration(seconds=0.2),
-            )
-        except TransformException as ex:
-            self.get_logger().warning(
-                f"Brak TF {self.map_frame} -> {self.frame_id}: {ex}",
-                throttle_duration_sec=2.0,
-            )
-            return
+        self.in_comming_msg = msg
+        # scan_time = Time.from_msg(msg.header.stamp)
+        # try:
+        #     tf = self.tf_buffer.lookup_transform(
+        #         self.map_frame,
+        #         self.frame_id,
+        #         scan_time,
+        #         timeout=Duration(seconds=1.2),
+        #     )
+        # except TransformException as ex:
+        #     self.get_logger().warning(
+        #         f"TUTAJ Brak TF {self.map_frame} -> {self.frame_id}: {ex}",
+        #         throttle_duration_sec=2.0,
+        #     )
+        #     return
+        
+        # self.in_comming_tf = tf
 
-        tx_mm = tf.transform.translation.x * 1000.0
-        ty_mm = tf.transform.translation.y * 1000.0
-        yaw = self._quat_to_yaw(tf.transform.rotation)
+
+    def przetworz(self):
+        self.get_logger().warning(
+                f"wchodzE DO PRZETWORZ",
+            )
+        if self.in_comming_msg is None or self.T is None:
+            return
+        
+        self.get_logger().warning(
+                f"PO RETURN",
+            )
+        
+        msg = copy.copy(self.in_comming_msg)
+        # tf = copy.copy(self.in_comming_tf)
+
+        # scan_time = Time.from_msg(msg.header.stamp)
+        # try:
+        #     tf = self.tf_buffer.lookup_transform(
+        #         self.map_frame,
+        #         self.frame_id,
+        #         scan_time,
+        #         timeout=Duration(seconds=0.2),
+        #     )
+        # except TransformException as ex:
+        #     self.get_logger().warning(
+        #         f"Brak TF {self.map_frame} -> {self.frame_id}: {ex}",
+        #         throttle_duration_sec=2.0,
+        #     )
+        #     return
+
+        tx_mm = self.T[0,0]
+        ty_mm = self.T[1,0]
+        yaw = self.T[2,0]
+
+        # tx_mm = tf.transform.translation.x * 1000.0
+        # ty_mm = tf.transform.translation.y * 1000.0
+        # yaw = self._quat_to_yaw(tf.transform.rotation)
         cos_y = math.cos(yaw)
         sin_y = math.sin(yaw)
+
+
+        
 
         # Środek lokalnej siatki odpowiada (0, 0) w układzie msg.header.frame_id
         local_cx = self.grid_w // 2
@@ -102,6 +170,9 @@ class LaserMap(Node):
             angle = msg.angle_min + i * msg.angle_increment
             cells = self.get_ray_cells(angle, r)
             if not cells:
+                self.get_logger().warning(
+                f"PO ceeeeels",
+                )
                 continue
 
             for idx, (lx, ly) in enumerate(cells):
@@ -121,7 +192,10 @@ class LaserMap(Node):
                 is_hit = idx == len(cells) - 1
                 self.global_grid[g_row, g_col] += l_occ if is_hit else l_free
 
-        self.global_grid = np.clip(self.global_grid, -10.0, 10.0)
+        self.global_grid = np.clip(self.global_grid, -1.0, 1.0)
+        self.get_logger().warning(
+                f"WYCHODZE",
+            )
 
 
     @staticmethod

@@ -14,7 +14,7 @@ from tf2_ros import TransformBroadcaster
 class OdomEncoders(Node):    
     def __init__(self):
         super().__init__('poseEncoders')
-        self.robot_name ="pioneer5"
+        self.robot_name ="pioneer4"
         self.wheel_dist = 325 # mm
 
         self.lastTime = None
@@ -44,10 +44,10 @@ class OdomEncoders(Node):
         self.path_vel_pub = self.create_publisher(Path, "/robot/path_vel", 10)
 
         self.path_imp = Path()
-        self.path_imp.header.frame_id = 'odom'
+        self.path_imp.header.frame_id = self.robot_name+'/odom'
 
         self.path_vel = Path()
-        self.path_vel.header.frame_id = 'odom'
+        self.path_vel.header.frame_id = self.robot_name+'/odom'
 
         self.max_path_len = None
 
@@ -154,7 +154,7 @@ class OdomEncoders(Node):
 
         msg = Odometry()
         msg.header.stamp = now
-        msg.header.frame_id = 'odom'
+        msg.header.frame_id = self.robot_name+'odom'
         msg.child_frame_id = 'base_link_imp'
 
         msg.pose.pose.position.x = float(self.X_imp[0]*1e-3)
@@ -173,7 +173,7 @@ class OdomEncoders(Node):
 
         t = TransformStamped()
         t.header.stamp = now
-        t.header.frame_id = 'odom'
+        t.header.frame_id = self.robot_name+'/odom'
         t.child_frame_id = 'base_link_imp'
         t.transform.translation.x = float(self.X_imp[0]*1e-3)
         t.transform.translation.y = float(self.X_imp[1]*1e-3)

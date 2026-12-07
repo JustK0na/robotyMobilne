@@ -3,7 +3,7 @@ from launch_ros.actions import Node
 
 
 def generate_launch_description():
-    use_sim_time = True
+    use_sim_time = False
 
     return LaunchDescription([
         Node(
